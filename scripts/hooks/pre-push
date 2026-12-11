@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# pre-push（install-hooks.sh 會在 yarn／composer install 時複製到 .git/hooks）
+#
+# 1. 先 pull 才能 push（會擋）：要 push 的遠端分支（push dev 看遠端 dev、push main 看遠端 main）
+#    有本機沒有的 commit 時擋下，請先 git pull；也會擋 force push 蓋掉別人的 commit。
+#    第一次 push 新分支、刪除遠端分支不檢查。緊急略過：git push --no-verify
+# 2. 字型授權檢查（為輔：只警告、不擋 push；CI 才會擋下）
+#
+# 本機已裝過的舊專案：Temp/_bigfix/install-require-pull-hook.sh 用同一份檢查邏輯
+
+# >>> require-pull >>>
+__rp_stdin=$(cat)
+while read -r __lref __lsha __rref __rsha; do
+  [ -z "${__lref:-}" ] && continue
+  [[ "$__rsha" =~ ^0+$ ]] && continue   # 遠端還沒有這個分支（第一次 push）
+  [[ "$__lsha" =~ ^0+$ ]] && continue   # 刪除遠端分支
+  if ! git cat-file -e "${__rsha}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$__rsha" "$__lsha"; then
+    echo "⛔ 遠端 ${__rref#refs/heads/} 有本機沒有的 commit，請先 git pull 再 push。" >&2
+    exit 1
+  fi
+done <<< "$__rp_stdin"
+unset __rp_stdin __lref __lsha __rref __rsha
+# <<< require-pull <<<
+
+# 字型授權檢查：每次 git push 前跑 scripts/check-fonts.sh，發現疑似付費字型時印出警告，
+# 但仍放行 push（exit 0）——真正的把關交給 GitHub Actions CI。
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+if [ -f "$ROOT/scripts/check-fonts.sh" ]; then
+  if ! bash "$ROOT/scripts/check-fonts.sh" "$ROOT"; then
+    echo ""
+    echo "⚠️  偵測到疑似商業付費字型（見上）。push 仍放行，但請確認授權，避免收到授權追討信。"
+    echo "   確認是刻意保留且已緩解，可在該行加註解 font-license-ok 豁免。"
+  fi
+fi
+exit 0
