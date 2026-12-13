@@ -119,13 +119,14 @@ export default {
   hooks: {
     async beforeScene(ctx, scene) {}, //          錄某一幕之前（prepare 之後）
     async afterScene(ctx, scene, meta) {}, //     某一幕錄完
+    async sceneFailed(ctx, scene, error) {}, //   某一幕的 run() 丟錯（不會再跑 afterScene）；跑完後原本的錯誤照樣往上拋
     async afterRecord({ dir, out, theme, scenes }) {}, // 錄影型整支接好
     async afterRender({ dir, out, theme }) {}, //  動畫型輸出完
   },
 }
 ```
 
-只能用上面四個名稱，打錯字會報錯。
+只能用上面五個名稱，打錯字會報錯。
 
 ## 新增一個插件的步驟
 

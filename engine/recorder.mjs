@@ -93,7 +93,12 @@ export async function record(project, chosen, { keep = false } = {}) {
   let probeN = 0
   const sayLen = (text) => duration(tts.synth(text, path.join(work, `probe${probeN++}`), { speed: config.speed ?? 1 }))
 
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', ...(process.env.IN_DOCKER ? ['--no-sandbox'] : [])] })
+  // config.launch：影片自己指定的啟動選項（例：channel、headless）；args 一律補上自動播放與 Docker 的 --no-sandbox
+  const launch = config.launch ?? {}
+  const browser = await chromium.launch({
+    ...launch,
+    args: ['--autoplay-policy=no-user-gesture-required', ...(process.env.IN_DOCKER ? ['--no-sandbox'] : []), ...(launch.args ?? [])],
+  })
   try {
     // 舞台：套了主題插件的 index.html
     const stageCtx = await browser.newContext({ viewport: size })
@@ -107,6 +112,7 @@ export async function record(project, chosen, { keep = false } = {}) {
       const scale = w.scale ?? 1
       const ctx = await browser.newContext({
         ...(w.device ? devices[w.device] : {}),
+        ...(w.context ?? {}), // 這個視窗的 context 選項（baseURL、storageState、locale…）；尺寸以下面兩項為準
         viewport: { width: w.width, height: w.height },
         deviceScaleFactor: scale,
       })
@@ -185,7 +191,16 @@ export async function record(project, chosen, { keep = false } = {}) {
       const T0 = Math.min(...Object.values(streams).map(s => s.frames[0]?.t ?? Date.now() / 1000))
       clock = { now: () => Date.now() / 1000 - T0, speechEnd: 0, subs: [] }
 
-      await scene.run(ctx)
+      try {
+        await scene.run(ctx)
+      }
+      catch (e) {
+        // 幕跑到一半丟錯：不會走到 afterScene，讓插件把這一幕改過的東西還原，再把原本的錯誤往上拋
+        clock = null
+        await studio.runHook('sceneFailed', ctx, scene, e)
+          .catch(h => log(`  sceneFailed 掛勾也失敗：${h.message}`))
+        throw e
+      }
 
       if (clock.now() < clock.speechEnd) await ctx.wait((clock.speechEnd - clock.now()) * 1000)
       await ctx.wait(config.tail ?? 400)
@@ -248,7 +263,10 @@ function toVideo({ frames }, work, name, T0, TEND, scale) {
   const list = path.join(work, `${name}.txt`)
   fs.writeFileSync(list, lines.join('\n'))
   const out = path.join(work, `${name}.mp4`)
-  ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-vf', `${scale ? `scale=${scale},` : ''}fps=${FPS},format=yuv420p`,
+  // screencast 的 JPEG 是全範圍色彩（yuvj420p）：只寫 format=yuv420p 的話範圍不會跟著換，成品仍是全範圍，
+  // 部分播放器與平台會把它當成標準範圍播，畫面偏灰。在這裡就轉成標準範圍（tv），之後每一步都沿用。
+  const toTv = scale ? `scale=${scale}:out_range=tv` : 'scale=out_range=tv'
+  ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-vf', `${toTv},fps=${FPS},format=yuv420p`,
     '-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', out])
   return out
 }

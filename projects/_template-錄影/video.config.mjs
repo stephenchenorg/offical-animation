@@ -12,8 +12,12 @@ export default {
     report: '營收報表',
   },
 
+  // 瀏覽器啟動選項（選填），原樣交給 playwright 的 chromium.launch()，例：{ channel: 'chromium', headless: true }
+  // launch: {},
+
   // 要錄的網站視窗：各是一個獨立瀏覽器（各自登入），錄完疊到舞台的 x, y
   //   手機：{ x, y, width: 390, height: 844, scale: 2, device: 'iPhone 13' }
+  //   context（選填）：這個視窗的 browser context 選項，例：{ baseURL, storageState, locale }；尺寸以 width／height 為準
   windows: {
     site: { x: 600, y: 150, width: 1240, height: 700 },
   },

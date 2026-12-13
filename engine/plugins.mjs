@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 export const API_VERSION = 1
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TYPES = ['theme', 'tts', 'character', 'step', 'hook']
-const HOOKS = ['beforeScene', 'afterScene', 'afterRecord', 'afterRender']
+const HOOKS = ['beforeScene', 'afterScene', 'sceneFailed', 'afterRecord', 'afterRender']
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 
 async function readConfig(file) {
