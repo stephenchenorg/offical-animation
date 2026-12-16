@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#
+# post-merge／post-rewrite（install-hooks.sh 會在 yarn／composer install 時複製到 .git/hooks）
+#
+# git pull 之後檢查 .env：.env.example 有、但 .env 沒有的變數就提醒補上。
+# 只提醒、不擋（hook 一律 exit 0）。
+#   - git pull（merge）觸發 post-merge
+#   - git pull --rebase 觸發 post-rewrite rebase（amend 不檢查）
+
+[ "${1:-}" = "amend" ] && exit 0
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+EXAMPLE="$ROOT/.env.example"
+ENV="$ROOT/.env"
+[ -f "$EXAMPLE" ] || exit 0
+
+if [ ! -f "$ENV" ]; then
+  echo "⚠️  找不到 .env，請先執行：cp .env.example .env"
+  exit 0
+fi
+
+# 只取沒被註解的 KEY=（容許前面有 export）
+keys() { sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\2/p' "$1" | sort -u; }
+
+MISSING="$(comm -23 <(keys "$EXAMPLE") <(keys "$ENV"))"
+[ -z "$MISSING" ] && exit 0
+
+echo ""
+echo "⚠️  .env.example 有新的變數，你的 .env 還沒有，請補上："
+echo "$MISSING" | while read -r k; do
+  echo "   $(grep -m1 -E "^[[:space:]]*(export[[:space:]]+)?$k[[:space:]]*=" "$EXAMPLE" | sed -E 's/^[[:space:]]*//')"
+done
+echo ""
+exit 0

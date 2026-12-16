@@ -17,4 +17,7 @@ HOOK_DIR="$ROOT/.git/hooks"
 
 cp "$HERE/hooks/pre-push" "$HOOK_DIR/pre-push"
 chmod +x "$HOOK_DIR/pre-push"
-echo "✅ git pre-push hook 已安裝（先 pull 才能 push＋字型授權檢查）"
+cp "$HERE/hooks/post-merge" "$HOOK_DIR/post-merge"
+cp "$HERE/hooks/post-merge" "$HOOK_DIR/post-rewrite"   # git pull --rebase 走這個
+chmod +x "$HOOK_DIR/post-merge" "$HOOK_DIR/post-rewrite"
+echo "✅ git hooks 已安裝（pre-push：先 pull 才能 push＋字型授權檢查；pull 後：提醒 .env 缺少的變數）"
